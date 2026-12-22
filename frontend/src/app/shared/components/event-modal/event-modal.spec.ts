@@ -76,6 +76,25 @@ describe('EventModalComponent', () => {
     expect(element.querySelector('#event-end-time-error')).toBeTruthy();
   });
 
+  it('should reject a whitespace-only title with an inline error', () => {
+    const fixture = createComponent(true);
+    const component = fixture.componentInstance as any;
+
+    component.form.patchValue({
+      title: '   ',
+      startDate: '2026-10-24',
+      startTime: '09:00',
+      endDate: '2026-10-24',
+      endTime: '10:00',
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('#event-title-error')).toBeTruthy();
+    expect(fixture.componentInstance.open()).toBe(true);
+  });
+
   it('should show an inline error when the end time is not after the start time', () => {
     const fixture = createComponent(true);
     const component = fixture.componentInstance as any;
@@ -86,6 +105,25 @@ describe('EventModalComponent', () => {
       startTime: '14:00',
       endDate: '2026-10-24',
       endTime: '13:00',
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(component.form.hasError('endTimeBeforeStart')).toBe(true);
+    expect(element.querySelector('#event-end-time-order-error')).toBeTruthy();
+  });
+
+  it('should reject equal start and end date/time', () => {
+    const fixture = createComponent(true);
+    const component = fixture.componentInstance as any;
+
+    component.form.patchValue({
+      title: 'Planejamento',
+      startDate: '2026-10-24',
+      startTime: '14:00',
+      endDate: '2026-10-24',
+      endTime: '14:00',
     });
     component.onSubmit();
     fixture.detectChanges();
@@ -159,17 +197,59 @@ describe('EventModalComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('should toggle the all day switch', () => {
+  it('should disable time inputs and allow saving an all-day event without times', () => {
     const fixture = createComponent(true);
+    const component = fixture.componentInstance as any;
     const element = fixture.nativeElement as HTMLElement;
     const switchButton = element.querySelector('[role="switch"]') as HTMLButtonElement;
+    const startTime = element.querySelector('#event-start-time') as HTMLInputElement;
+    const endTime = element.querySelector('#event-end-time') as HTMLInputElement;
+    const saved: EventFormValue[] = [];
+
+    fixture.componentInstance.save.subscribe((value) => saved.push(value));
 
     expect(switchButton.getAttribute('aria-checked')).toBe('false');
+    expect(startTime.disabled).toBe(false);
+    expect(endTime.disabled).toBe(false);
 
     switchButton.click();
     fixture.detectChanges();
 
     expect(switchButton.getAttribute('aria-checked')).toBe('true');
+    expect(startTime.disabled).toBe(true);
+    expect(endTime.disabled).toBe(true);
+
+    component.form.patchValue({
+      title: 'Feriado',
+      startDate: '2026-10-24',
+      endDate: '2026-10-24',
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(saved).toHaveLength(1);
+    expect(saved[0].allDay).toBe(true);
+    expect(saved[0].startTime).toBe('');
+    expect(saved[0].endTime).toBe('');
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('should reject an all-day event when the end date is before the start date', () => {
+    const fixture = createComponent(true);
+    const component = fixture.componentInstance as any;
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('[role="switch"]') as HTMLButtonElement).click();
+    component.form.patchValue({
+      title: 'Viagem',
+      startDate: '2026-10-25',
+      endDate: '2026-10-24',
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.form.hasError('endTimeBeforeStart')).toBe(true);
+    expect(element.querySelector('#event-end-time-order-error')).toBeTruthy();
   });
 
   it('should emit cancel and close when the cancel button is clicked', () => {
@@ -193,16 +273,41 @@ describe('EventModalComponent', () => {
     expect(element.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('should close when Escape is pressed', () => {
+  it('should close when clicking the backdrop or pressing Escape', () => {
     const fixture = createComponent(true);
     const element = fixture.nativeElement as HTMLElement;
-    const dialog = element.querySelector('[role="dialog"]') as HTMLElement;
+    const backdrop = element.querySelector('[aria-hidden="true"]') as HTMLElement;
 
+    backdrop.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.open()).toBe(false);
+
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    const dialog = element.querySelector('[role="dialog"]') as HTMLElement;
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.open()).toBe(false);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('should clear previous validation errors when reopened', () => {
+    const fixture = createComponent(true);
+    const component = fixture.componentInstance as any;
+
+    component.form.patchValue({ title: '' });
+    component.onSubmit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#event-title-error')).toBeTruthy();
+
+    component.onCancel();
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#event-title-error')).toBeNull();
   });
 
   it('should pre-fill the form when an event is provided', () => {
@@ -235,6 +340,7 @@ describe('EventModalComponent', () => {
     const reminder = element.querySelector('#event-reminder') as HTMLSelectElement;
 
     expect(element.querySelector('#event-modal-title')?.textContent).toContain('Editar Evento');
+    expect(element.textContent).toContain('Salvar Alterações');
     expect(title.value).toBe('Reunião de equipe');
     expect(startDate.value).toBe('2026-11-05');
     expect(endDate.value).toBe('2026-11-05');

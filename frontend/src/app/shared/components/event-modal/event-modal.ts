@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -8,6 +9,7 @@ import {
   model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -89,15 +91,27 @@ export type EventModalField =
   | 'repeat'
   | 'reminder';
 
-/** Ensures the end date/time is strictly later than the start date/time. */
+/**
+ * Ensures the end date/time is strictly later than the start date/time,
+ * or that end date is on or after start date for all-day events.
+ */
 function endTimeAfterStartTimeValidator(): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
+    const allDay = Boolean(group.get('allDay')?.value);
     const startDate = group.get('startDate')?.value;
     const startTime = group.get('startTime')?.value;
     const endDate = group.get('endDate')?.value;
     const endTime = group.get('endTime')?.value;
 
-    if (!startDate || !startTime || !endDate || !endTime) {
+    if (!startDate || !endDate) {
+      return null;
+    }
+
+    if (allDay) {
+      return endDate >= startDate ? null : { endTimeBeforeStart: true };
+    }
+
+    if (!startTime || !endTime) {
       return null;
     }
 
@@ -126,6 +140,7 @@ function endTimeAfterStartTimeValidator(): ValidatorFn {
 })
 export class EventModalComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
 
   /** Two-way binding that controls whether the modal is visible. */
   readonly open = model(false);
@@ -146,7 +161,6 @@ export class EventModalComponent {
   protected readonly statuses = EVENT_STATUSES;
   protected readonly repeatOptions = EVENT_REPEAT_OPTIONS;
   protected readonly reminderOptions = EVENT_REMINDER_OPTIONS;
-
   protected readonly isEditing = computed(() => this.event() !== null);
 
   protected readonly form = this.formBuilder.group(
@@ -168,11 +182,15 @@ export class EventModalComponent {
   );
 
   constructor() {
-    // Reset the form every time the modal is opened.
+    // Reset the form and move focus into the dialog whenever it opens.
     effect(() => {
       if (this.open()) {
         this.fillForm(this.event());
         this.submitted.set(false);
+
+        if (typeof document !== 'undefined') {
+          queueMicrotask(() => this.titleInput()?.nativeElement.focus());
+        }
       }
     });
 
@@ -220,24 +238,58 @@ export class EventModalComponent {
     );
   }
 
+  protected startDescribedBy(): string | null {
+    const ids: string[] = [];
+    if (this.hasFieldError('startDate', 'required')) {
+      ids.push('event-start-date-error');
+    }
+    if (this.hasFieldError('startTime', 'required')) {
+      ids.push('event-start-time-error');
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
+
+  protected endDescribedBy(): string | null {
+    const ids: string[] = [];
+    if (this.hasFieldError('endDate', 'required')) {
+      ids.push('event-end-date-error');
+    }
+    if (this.hasFieldError('endTime', 'required')) {
+      ids.push('event-end-time-error');
+    } else if (this.showEndTimeOrderError()) {
+      ids.push('event-end-time-order-error');
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
+
   /** Returns true when the end date/time is not later than the start date/time. */
   protected showEndTimeOrderError(): boolean {
-    const endDate = this.form.controls.endDate;
-    const endTime = this.form.controls.endTime;
-    const shouldEvaluate = endDate.touched || endTime.touched || this.submitted();
+    const { startDate, startTime, endDate, endTime, allDay } = this.form.controls;
+    const shouldEvaluate =
+      startDate.touched ||
+      startTime.touched ||
+      endDate.touched ||
+      endTime.touched ||
+      this.submitted();
 
-    return (
-      shouldEvaluate &&
-      !!endDate.value &&
-      !!endTime.value &&
-      this.form.hasError('endTimeBeforeStart')
-    );
+    if (!shouldEvaluate || !startDate.value || !endDate.value) {
+      return false;
+    }
+
+    if (!allDay.value && (!startTime.value || !endTime.value)) {
+      return false;
+    }
+
+    return this.form.hasError('endTimeBeforeStart');
   }
 
   protected toggleAllDay(): void {
     const control = this.form.controls.allDay;
-    control.setValue(!control.value);
+    const nextValue = !control.value;
+    control.setValue(nextValue);
     control.markAsDirty();
+    this.syncTimeControlsForAllDay(nextValue);
+    this.form.updateValueAndValidity();
   }
 
   protected onSubmit(): void {
@@ -253,9 +305,9 @@ export class EventModalComponent {
     this.save.emit({
       title: raw.title.trim(),
       startDate: raw.startDate,
-      startTime: raw.startTime,
+      startTime: raw.allDay ? '' : raw.startTime,
       endDate: raw.endDate,
-      endTime: raw.endTime,
+      endTime: raw.allDay ? '' : raw.endTime,
       allDay: raw.allDay,
       description: raw.description.trim(),
       category: raw.category,
@@ -280,6 +332,7 @@ export class EventModalComponent {
 
   private fillForm(event: EventModalData | null): void {
     const today = this.today();
+    const allDay = event?.allDay ?? false;
 
     this.form.reset({
       title: event?.title ?? '',
@@ -287,7 +340,7 @@ export class EventModalComponent {
       startTime: event?.startTime ?? '',
       endDate: event?.endDate ?? today,
       endTime: event?.endTime ?? '',
-      allDay: event?.allDay ?? false,
+      allDay,
       description: event?.description ?? '',
       category: event?.category ?? 'personal',
       status: event?.status ?? 'scheduled',
@@ -295,6 +348,21 @@ export class EventModalComponent {
       repeat: event?.repeat ?? 'none',
       reminder: event?.reminder ?? '5',
     });
+
+    this.syncTimeControlsForAllDay(allDay);
+    this.form.updateValueAndValidity();
+  }
+
+  private syncTimeControlsForAllDay(allDay: boolean): void {
+    const { startTime, endTime } = this.form.controls;
+
+    if (allDay) {
+      startTime.disable({ emitEvent: false });
+      endTime.disable({ emitEvent: false });
+    } else {
+      startTime.enable({ emitEvent: false });
+      endTime.enable({ emitEvent: false });
+    }
   }
 
   /** Returns today's date in the local timezone as YYYY-MM-DD. */

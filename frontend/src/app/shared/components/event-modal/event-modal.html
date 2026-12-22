@@ -5,7 +5,7 @@
   >
     <!-- Backdrop -->
     <div
-      class="absolute inset-0 bg-white/60 backdrop-blur-[1px]"
+      class="absolute inset-0 bg-gray-900/35 backdrop-blur-[2px]"
       (click)="onCancel()"
       aria-hidden="true"
     ></div>
@@ -15,11 +15,11 @@
       aria-modal="true"
       aria-labelledby="event-modal-title"
       (keydown.escape)="onCancel()"
-      class="relative z-10 flex max-h-[100dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-lg border border-gray-200 bg-white shadow-xl sm:max-h-[90dvh] sm:rounded-lg"
+      class="relative z-10 flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-gray-200/80 bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-[540px] sm:rounded-2xl"
     >
       <!-- Header -->
       <header class="flex items-center justify-between gap-4 px-6 py-5">
-        <h2 id="event-modal-title" class="text-lg font-semibold tracking-tight text-[#0055b8]">
+        <h2 id="event-modal-title" class="text-lg font-bold tracking-tight text-[#0055b8]">
           {{ isEditing() ? 'Editar Evento' : 'Novo Evento' }}
         </h2>
 
@@ -27,7 +27,7 @@
           type="button"
           (click)="onCancel()"
           aria-label="Fechar modal"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
         >
           <app-icon name="x" [size]="20" />
         </button>
@@ -45,23 +45,23 @@
           <div>
             <label
               for="event-title"
-              class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+              class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
             >
               Título do evento <span class="text-red-500" aria-hidden="true">*</span>
             </label>
             <input
+              #titleInput
               id="event-title"
               type="text"
               formControlName="title"
               autocomplete="off"
               maxlength="120"
               placeholder="Adicione um título"
-              autofocus
-              class="h-10 w-full rounded-md border border-gray-200 bg-[#f8f9fc] px-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+              class="h-10 w-full rounded-lg border bg-[#f8f9fc] px-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
               [class.border-red-400]="hasTitleError()"
               [class.border-gray-200]="!hasTitleError()"
               [attr.aria-invalid]="hasTitleError()"
-              aria-describedby="event-title-error"
+              [attr.aria-describedby]="hasTitleError() ? 'event-title-error' : null"
             />
             @if (hasTitleError()) {
               <p id="event-title-error" class="mt-1 text-xs font-medium text-red-500">
@@ -75,7 +75,7 @@
             <div>
               <label
                 for="event-start-date"
-                class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
               >
                 Início <span class="text-red-500" aria-hidden="true">*</span>
               </label>
@@ -84,21 +84,21 @@
                   id="event-start-date"
                   type="date"
                   formControlName="startDate"
-                  class="h-10 min-w-0 flex-1 rounded-md border border-gray-200 bg-[#f8f9fc] px-2.5 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2.5 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                   [class.border-red-400]="hasStartError()"
                   [class.border-gray-200]="!hasStartError()"
                   [attr.aria-invalid]="hasStartError()"
-                  aria-describedby="event-start-date-error event-start-time-error"
+                  [attr.aria-describedby]="startDescribedBy()"
                 />
                 <input
                   id="event-start-time"
                   type="time"
                   formControlName="startTime"
-                  class="h-10 w-[72px] shrink-0 rounded-md border border-gray-200 bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 w-[96px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:w-[100px]"
                   [class.border-red-400]="hasStartError()"
                   [class.border-gray-200]="!hasStartError()"
                   [attr.aria-invalid]="hasStartError()"
-                  aria-describedby="event-start-date-error event-start-time-error"
+                  [attr.aria-describedby]="startDescribedBy()"
                 />
               </div>
               @if (hasFieldError('startDate', 'required')) {
@@ -116,7 +116,7 @@
             <div>
               <label
                 for="event-end-date"
-                class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
               >
                 Término <span class="text-red-500" aria-hidden="true">*</span>
               </label>
@@ -125,21 +125,21 @@
                   id="event-end-date"
                   type="date"
                   formControlName="endDate"
-                  class="h-10 min-w-0 flex-1 rounded-md border border-gray-200 bg-[#f8f9fc] px-2.5 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2.5 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                   [class.border-red-400]="hasEndError()"
                   [class.border-gray-200]="!hasEndError()"
                   [attr.aria-invalid]="hasEndError()"
-                  aria-describedby="event-end-date-error event-end-time-error event-end-time-order-error"
+                  [attr.aria-describedby]="endDescribedBy()"
                 />
                 <input
                   id="event-end-time"
                   type="time"
                   formControlName="endTime"
-                  class="h-10 w-[72px] shrink-0 rounded-md border border-gray-200 bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 w-[96px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:w-[100px]"
                   [class.border-red-400]="hasEndError()"
                   [class.border-gray-200]="!hasEndError()"
                   [attr.aria-invalid]="hasEndError()"
-                  aria-describedby="event-end-date-error event-end-time-error event-end-time-order-error"
+                  [attr.aria-describedby]="endDescribedBy()"
                 />
               </div>
               @if (hasFieldError('endDate', 'required')) {
@@ -153,7 +153,11 @@
                 </p>
               } @else if (showEndTimeOrderError()) {
                 <p id="event-end-time-order-error" class="mt-1 text-xs font-medium text-red-500">
-                  O término deve ser posterior ao início.
+                  @if (form.controls.allDay.value) {
+                    A data de término deve ser igual ou posterior à de início.
+                  } @else {
+                    O término deve ser posterior ao início.
+                  }
                 </p>
               }
             </div>
@@ -161,7 +165,7 @@
 
           <!-- All day -->
           <div
-            class="flex h-10 items-center justify-between rounded-md border border-gray-200 bg-[#f8f9fc] px-3"
+            class="flex h-10 items-center justify-between rounded-lg border border-gray-200 bg-[#f8f9fc] px-3"
           >
             <span class="flex items-center gap-2 text-sm text-gray-700">
               <app-icon name="clock" [size]="16" class="text-gray-500" />
@@ -189,7 +193,7 @@
           <div>
             <label
               for="event-description"
-              class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+              class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
             >
               Descrição
             </label>
@@ -199,16 +203,16 @@
               rows="4"
               maxlength="500"
               placeholder="Adicione notas, links ou detalhes..."
-              class="block w-full resize-none rounded-md border border-gray-200 bg-[#f8f9fc] px-3 py-2.5 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+              class="block w-full resize-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 py-2.5 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
             ></textarea>
           </div>
 
           <!-- Category and status -->
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
                 for="event-category"
-                class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
               >
                 Categoria
               </label>
@@ -216,7 +220,7 @@
                 <select
                   id="event-category"
                   formControlName="category"
-                  class="h-10 w-full cursor-pointer appearance-none rounded-md border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                 >
                   @for (category of categories; track category.value) {
                     <option [value]="category.value">{{ category.label }}</option>
@@ -233,7 +237,7 @@
             <div>
               <label
                 for="event-status"
-                class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
               >
                 Status
               </label>
@@ -241,7 +245,7 @@
                 <select
                   id="event-status"
                   formControlName="status"
-                  class="h-10 w-full cursor-pointer appearance-none rounded-md border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                 >
                   @for (status of statuses; track status.value) {
                     <option [value]="status.value">{{ status.label }}</option>
@@ -260,7 +264,7 @@
           <div>
             <label
               for="event-location"
-              class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+              class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
             >
               Local
             </label>
@@ -277,17 +281,17 @@
                 autocomplete="off"
                 maxlength="120"
                 placeholder="Onde?"
-                class="h-10 w-full rounded-md border border-gray-200 bg-[#f8f9fc] pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                class="h-10 w-full rounded-lg border border-gray-200 bg-[#f8f9fc] pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
               />
             </div>
           </div>
 
           <!-- Repeat and reminder -->
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
                 for="event-repeat"
-                class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
               >
                 Repetir
               </label>
@@ -295,7 +299,7 @@
                 <select
                   id="event-repeat"
                   formControlName="repeat"
-                  class="h-10 w-full cursor-pointer appearance-none rounded-md border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                 >
                   @for (option of repeatOptions; track option.value) {
                     <option [value]="option.value">{{ option.label }}</option>
@@ -312,7 +316,7 @@
             <div>
               <label
                 for="event-reminder"
-                class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-500"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
               >
                 Lembrete
               </label>
@@ -320,7 +324,7 @@
                 <select
                   id="event-reminder"
                   formControlName="reminder"
-                  class="h-10 w-full cursor-pointer appearance-none rounded-md border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                 >
                   @for (option of reminderOptions; track option.value) {
                     <option [value]="option.value">{{ option.label }}</option>
@@ -338,18 +342,18 @@
 
         <!-- Footer -->
         <footer
-          class="flex flex-col gap-2 border-t border-gray-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
+          class="flex flex-col-reverse gap-2 border-t border-gray-100 bg-[#f8f9fc] px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
         >
           <button
             type="button"
             (click)="onCancel()"
-            class="inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
+            class="inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#0055b8] px-5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#004a9f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8] active:scale-[0.98]"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0055b8] px-5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#004a9f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8] active:scale-[0.98]"
           >
             <app-icon name="save" [size]="16" />
             {{ isEditing() ? 'Salvar Alterações' : 'Salvar Evento' }}
