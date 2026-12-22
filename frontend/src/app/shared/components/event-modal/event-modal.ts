@@ -91,6 +91,15 @@ export type EventModalField =
   | 'repeat'
   | 'reminder';
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button',
+  'input:not([type="hidden"])',
+  'select',
+  'textarea',
+  '[tabindex]',
+].join(',');
+
 /**
  * Ensures the end date/time is strictly later than the start date/time,
  * or that end date is on or after start date for all-day events.
@@ -141,6 +150,24 @@ function endTimeAfterStartTimeValidator(): ValidatorFn {
 export class EventModalComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
+
+  private readonly focusableFields: ReadonlyArray<{ field: EventModalField; id: string }> = [
+    { field: 'title', id: 'event-title' },
+    { field: 'startDate', id: 'event-start-date' },
+    { field: 'startTime', id: 'event-start-time' },
+    { field: 'endDate', id: 'event-end-date' },
+    { field: 'endTime', id: 'event-end-time' },
+    { field: 'description', id: 'event-description' },
+    { field: 'category', id: 'event-category' },
+    { field: 'status', id: 'event-status' },
+    { field: 'location', id: 'event-location' },
+    { field: 'repeat', id: 'event-repeat' },
+    { field: 'reminder', id: 'event-reminder' },
+  ];
+
+  private previouslyFocusedElement: HTMLElement | null = null;
+  private wasOpen = false;
 
   /** Two-way binding that controls whether the modal is visible. */
   readonly open = model(false);
@@ -182,6 +209,26 @@ export class EventModalComponent {
   );
 
   constructor() {
+    // Remember the element that opened the modal and restore focus when it closes.
+    effect(() => {
+      const isOpen = this.open();
+      if (typeof document === 'undefined') {
+        return;
+      }
+
+      if (isOpen && !this.wasOpen) {
+        const activeElement = document.activeElement;
+        this.previouslyFocusedElement =
+          activeElement instanceof HTMLElement && activeElement !== document.body
+            ? activeElement
+            : null;
+      } else if (!isOpen && this.wasOpen) {
+        this.restoreFocus();
+      }
+
+      this.wasOpen = isOpen;
+    });
+
     // Reset the form and move focus into the dialog whenever it opens.
     effect(() => {
       if (this.open()) {
@@ -189,9 +236,25 @@ export class EventModalComponent {
         this.submitted.set(false);
 
         if (typeof document !== 'undefined') {
-          queueMicrotask(() => this.titleInput()?.nativeElement.focus());
+          queueMicrotask(() => {
+            if (this.open()) {
+              this.titleInput()?.nativeElement.focus();
+            }
+          });
         }
       }
+    });
+
+    // Escape closes the modal even if focus is outside the dialog.
+    effect((onCleanup) => {
+      if (typeof document === 'undefined' || !this.open()) {
+        return;
+      }
+
+      const handleKeydown = (event: KeyboardEvent) => this.onDocumentKeydown(event);
+      document.addEventListener('keydown', handleKeydown);
+
+      onCleanup(() => document.removeEventListener('keydown', handleKeydown));
     });
 
     // Prevent the page behind the modal from scrolling while it is open.
@@ -224,36 +287,43 @@ export class EventModalComponent {
     return this.hasFieldError('title', 'required', 'pattern');
   }
 
-  protected hasStartError(): boolean {
-    return (
-      this.hasFieldError('startDate', 'required') || this.hasFieldError('startTime', 'required')
-    );
+  protected hasStartDateError(): boolean {
+    return this.hasFieldError('startDate', 'required');
   }
 
-  protected hasEndError(): boolean {
-    return (
-      this.hasFieldError('endDate', 'required') ||
-      this.hasFieldError('endTime', 'required') ||
-      this.showEndTimeOrderError()
-    );
+  protected hasStartTimeError(): boolean {
+    return this.hasFieldError('startTime', 'required');
   }
 
-  protected startDescribedBy(): string | null {
-    const ids: string[] = [];
-    if (this.hasFieldError('startDate', 'required')) {
-      ids.push('event-start-date-error');
-    }
-    if (this.hasFieldError('startTime', 'required')) {
-      ids.push('event-start-time-error');
-    }
-    return ids.length > 0 ? ids.join(' ') : null;
+  protected hasEndDateError(): boolean {
+    return this.hasFieldError('endDate', 'required') || this.showEndTimeOrderError();
   }
 
-  protected endDescribedBy(): string | null {
+  protected hasEndTimeError(): boolean {
+    return this.hasFieldError('endTime', 'required') || this.showEndTimeOrderError();
+  }
+
+  protected startDateDescribedBy(): string | null {
+    return this.hasStartDateError() ? 'event-start-date-error' : null;
+  }
+
+  protected startTimeDescribedBy(): string | null {
+    return this.hasStartTimeError() ? 'event-start-time-error' : null;
+  }
+
+  protected endDateDescribedBy(): string | null {
     const ids: string[] = [];
     if (this.hasFieldError('endDate', 'required')) {
       ids.push('event-end-date-error');
     }
+    if (this.showEndTimeOrderError()) {
+      ids.push('event-end-time-order-error');
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
+
+  protected endTimeDescribedBy(): string | null {
+    const ids: string[] = [];
     if (this.hasFieldError('endTime', 'required')) {
       ids.push('event-end-time-error');
     } else if (this.showEndTimeOrderError()) {
@@ -283,6 +353,31 @@ export class EventModalComponent {
     return this.form.hasError('endTimeBeforeStart');
   }
 
+  protected onDialogKeydown(event: KeyboardEvent): void {
+    if (this.handleModalKeydown(event)) {
+      event.stopPropagation();
+    }
+  }
+
+  private onDocumentKeydown(event: KeyboardEvent): void {
+    this.handleModalKeydown(event);
+  }
+
+  private handleModalKeydown(event: KeyboardEvent): boolean {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.onCancel();
+      return true;
+    }
+
+    if (event.key === 'Tab') {
+      this.trapFocus(event);
+      return true;
+    }
+
+    return false;
+  }
+
   protected toggleAllDay(): void {
     const control = this.form.controls.allDay;
     const nextValue = !control.value;
@@ -297,6 +392,7 @@ export class EventModalComponent {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.focusFirstInvalidField();
       return;
     }
 
@@ -328,6 +424,149 @@ export class EventModalComponent {
   private close(): void {
     this.open.set(false);
     this.submitted.set(false);
+  }
+
+  private focusFirstInvalidField(): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+
+    const elementId = this.firstInvalidFieldId();
+    const element = elementId
+      ? this.dialog()?.nativeElement.querySelector<HTMLElement>(`#${elementId}`)
+      : null;
+    if (!element) {
+      return;
+    }
+
+    element.focus({ preventScroll: true });
+    element.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }
+
+  private firstInvalidFieldId(): string | null {
+    for (const { field, id } of this.focusableFields) {
+      if (this.form.controls[field].invalid) {
+        return id;
+      }
+
+      if (field === 'endTime' && this.form.hasError('endTimeBeforeStart')) {
+        const { startDate, endDate, allDay } = this.form.controls;
+        if (
+          !allDay.value &&
+          startDate.value &&
+          endDate.value &&
+          endDate.value === startDate.value
+        ) {
+          return 'event-end-time';
+        }
+        return 'event-end-date';
+      }
+    }
+
+    return null;
+  }
+
+  private trapFocus(event: KeyboardEvent): void {
+    const dialog = this.dialog()?.nativeElement;
+    if (!dialog) {
+      return;
+    }
+
+    const focusableElements = this.getFocusableElements(dialog);
+    if (focusableElements.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+    const activeElement = document.activeElement;
+
+    if (activeElement === dialog) {
+      event.preventDefault();
+      (event.shiftKey ? lastElement : firstElement).focus();
+      return;
+    }
+
+    if (!(activeElement instanceof Node) || !dialog.contains(activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? lastElement : firstElement).focus();
+      return;
+    }
+
+    if (event.shiftKey && activeElement === firstElement) {
+      event.preventDefault();
+      lastElement.focus();
+    } else if (!event.shiftKey && activeElement === lastElement) {
+      event.preventDefault();
+      firstElement.focus();
+    }
+  }
+
+  private getFocusableElements(container: HTMLElement): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (element) => {
+        if (
+          element.hasAttribute('disabled') ||
+          element.hasAttribute('hidden') ||
+          element.getAttribute('aria-hidden') === 'true' ||
+          element.tabIndex < 0
+        ) {
+          return false;
+        }
+
+        const style = window.getComputedStyle(element);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      },
+    );
+  }
+
+  private restoreFocus(): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+
+    const element = this.previouslyFocusedElement;
+    this.previouslyFocusedElement = null;
+
+    if (element && this.isRestorableElement(element)) {
+      element.focus();
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    if (activeElement instanceof HTMLElement && activeElement !== document.body) {
+      activeElement.blur();
+    }
+  }
+
+  private isRestorableElement(element: HTMLElement): boolean {
+    if (!element.isConnected || element.hasAttribute('disabled')) {
+      return false;
+    }
+
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+
+    const style = window.getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden') {
+      return false;
+    }
+
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      const isInViewport =
+        rect.bottom > 0 && rect.right > 0 && rect.top < viewportHeight && rect.left < viewportWidth;
+      if (!isInViewport) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   private fillForm(event: EventModalData | null): void {

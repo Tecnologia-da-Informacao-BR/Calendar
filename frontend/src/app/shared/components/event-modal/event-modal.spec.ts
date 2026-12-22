@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { EventModalComponent, type EventFormValue } from './event-modal';
 
@@ -8,6 +8,36 @@ describe('EventModalComponent', () => {
       imports: [EventModalComponent],
     }).compileComponents();
   });
+
+  afterEach(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+
+  function mockScrollIntoView() {
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const calls: Element[] = [];
+
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value(this: Element) {
+        calls.push(this);
+      },
+    });
+
+    return {
+      calls,
+      restore() {
+        if (original) {
+          Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+        } else {
+          Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        }
+      },
+    };
+  }
 
   function createComponent(open = false) {
     const fixture = TestBed.createComponent(EventModalComponent);
@@ -43,6 +73,20 @@ describe('EventModalComponent', () => {
     expect(element.textContent).toContain('Cancelar');
   });
 
+  it('should expose accessible names for the time inputs and enough width for 12h/24h formats', () => {
+    const fixture = createComponent(true);
+    const element = fixture.nativeElement as HTMLElement;
+    const startTime = element.querySelector('#event-start-time') as HTMLInputElement;
+    const endTime = element.querySelector('#event-end-time') as HTMLInputElement;
+
+    expect(startTime.getAttribute('aria-label')).toBe('Horário de início');
+    expect(endTime.getAttribute('aria-label')).toBe('Horário de término');
+    expect(startTime.className).toContain('w-[120px]');
+    expect(endTime.className).toContain('w-[120px]');
+    expect(startTime.className).not.toContain('w-[96px]');
+    expect(endTime.className).not.toContain('w-[96px]');
+  });
+
   it('should start with the prototype default values', () => {
     const fixture = createComponent(true);
     const element = fixture.nativeElement as HTMLElement;
@@ -74,6 +118,34 @@ describe('EventModalComponent', () => {
     expect(element.querySelector('#event-start-time-error')).toBeTruthy();
     expect(element.querySelector('#event-end-date-error')).toBeTruthy();
     expect(element.querySelector('#event-end-time-error')).toBeTruthy();
+  });
+
+  it('should validate start date and start time independently', () => {
+    const fixture = createComponent(true);
+    const component = fixture.componentInstance as any;
+    const element = fixture.nativeElement as HTMLElement;
+
+    component.form.patchValue({
+      title: 'Planejamento',
+      startDate: '2026-10-24',
+      startTime: '',
+      endDate: '2026-10-24',
+      endTime: '10:00',
+    });
+    component.onSubmit();
+    fixture.detectChanges();
+
+    const startDate = element.querySelector('#event-start-date') as HTMLInputElement;
+    const startTime = element.querySelector('#event-start-time') as HTMLInputElement;
+
+    expect(startDate.classList.contains('border-red-400')).toBe(false);
+    expect(startTime.classList.contains('border-red-400')).toBe(true);
+    expect(startDate.getAttribute('aria-invalid')).not.toBe('true');
+    expect(startTime.getAttribute('aria-invalid')).toBe('true');
+    expect(startDate.getAttribute('aria-describedby')).toBeNull();
+    expect(startTime.getAttribute('aria-describedby')).toBe('event-start-time-error');
+    expect(element.querySelector('#event-start-date-error')).toBeNull();
+    expect(element.querySelector('#event-start-time-error')).toBeTruthy();
   });
 
   it('should reject a whitespace-only title with an inline error', () => {
@@ -250,6 +322,201 @@ describe('EventModalComponent', () => {
 
     expect(component.form.hasError('endTimeBeforeStart')).toBe(true);
     expect(element.querySelector('#event-end-time-order-error')).toBeTruthy();
+  });
+
+  it('should focus and scroll to the first invalid required field after an invalid submit', () => {
+    const scroll = mockScrollIntoView();
+    try {
+      const fixture = createComponent(true);
+      const component = fixture.componentInstance as any;
+      const element = fixture.nativeElement as HTMLElement;
+
+      component.form.patchValue({
+        title: '',
+        startDate: '2026-10-24',
+        startTime: '09:00',
+        endDate: '2026-10-24',
+        endTime: '10:00',
+      });
+      component.onSubmit();
+      fixture.detectChanges();
+
+      const title = element.querySelector('#event-title') as HTMLInputElement;
+      expect(document.activeElement).toBe(title);
+      expect(scroll.calls).toEqual([title]);
+    } finally {
+      scroll.restore();
+    }
+  });
+
+  it('should focus and scroll to the end time when the time order is invalid', () => {
+    const scroll = mockScrollIntoView();
+    try {
+      const fixture = createComponent(true);
+      const component = fixture.componentInstance as any;
+      const element = fixture.nativeElement as HTMLElement;
+
+      component.form.patchValue({
+        title: 'Planejamento',
+        startDate: '2026-10-24',
+        startTime: '14:00',
+        endDate: '2026-10-24',
+        endTime: '13:00',
+      });
+      component.onSubmit();
+      fixture.detectChanges();
+
+      const endTime = element.querySelector('#event-end-time') as HTMLInputElement;
+      expect(document.activeElement).toBe(endTime);
+      expect(scroll.calls).toEqual([endTime]);
+    } finally {
+      scroll.restore();
+    }
+  });
+
+  it('should focus and scroll to the end date when the end date is before the start date', () => {
+    const scroll = mockScrollIntoView();
+    try {
+      const fixture = createComponent(true);
+      const component = fixture.componentInstance as any;
+      const element = fixture.nativeElement as HTMLElement;
+
+      component.form.patchValue({
+        title: 'Planejamento',
+        startDate: '2026-10-25',
+        startTime: '09:00',
+        endDate: '2026-10-24',
+        endTime: '10:00',
+      });
+      component.onSubmit();
+      fixture.detectChanges();
+
+      const endDate = element.querySelector('#event-end-date') as HTMLInputElement;
+      expect(document.activeElement).toBe(endDate);
+      expect(scroll.calls).toEqual([endDate]);
+    } finally {
+      scroll.restore();
+    }
+  });
+
+  it('should trap keyboard focus inside the dialog with Tab and Shift+Tab', () => {
+    const fixture = createComponent(true);
+    const element = fixture.nativeElement as HTMLElement;
+    const dialog = element.querySelector('[role="dialog"]') as HTMLElement;
+    const closeButton = element.querySelector(
+      'button[aria-label="Fechar modal"]',
+    ) as HTMLButtonElement;
+    const submitButton = element.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    closeButton.focus();
+
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    closeButton.dispatchEvent(shiftTab);
+
+    expect(shiftTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(submitButton);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    const tab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    submitButton.dispatchEvent(tab);
+
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(closeButton);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('should close on Escape and restore focus to the trigger', async () => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.textContent = 'Novo Evento';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    try {
+      const fixture = createComponent(true);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      const title = element.querySelector('#event-title') as HTMLInputElement;
+
+      expect(document.activeElement).toBe(title);
+
+      title.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.open()).toBe(false);
+      expect(element.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      trigger.remove();
+    }
+  });
+
+  it('should close on Escape from outside the dialog element', async () => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.textContent = 'Novo Evento';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    try {
+      const fixture = createComponent(true);
+      await fixture.whenStable();
+
+      trigger.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.open()).toBe(false);
+      expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      trigger.remove();
+    }
+  });
+
+  it('should not restore focus to a trigger that was removed while open', async () => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.textContent = 'Novo Evento';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    try {
+      const fixture = createComponent(true);
+      await fixture.whenStable();
+
+      trigger.remove();
+      (fixture.componentInstance as any).onCancel();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      trigger.remove();
+    }
   });
 
   it('should emit cancel and close when the cancel button is clicked', () => {
