@@ -15,7 +15,7 @@
       aria-modal="true"
       aria-labelledby="event-modal-title"
       (keydown.escape)="onCancel()"
-      class="relative z-10 flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-gray-200/80 bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-[540px] sm:rounded-2xl"
+      class="relative z-10 flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-gray-200/80 bg-white shadow-2xl sm:max-h-[90dvh] sm:max-w-[580px] sm:rounded-2xl"
     >
       <!-- Header -->
       <header class="flex items-center justify-between gap-4 px-6 py-5">
@@ -84,7 +84,7 @@
                   id="event-start-date"
                   type="date"
                   formControlName="startDate"
-                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2.5 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                   [class.border-red-400]="hasStartError()"
                   [class.border-gray-200]="!hasStartError()"
                   [attr.aria-invalid]="hasStartError()"
@@ -94,7 +94,7 @@
                   id="event-start-time"
                   type="time"
                   formControlName="startTime"
-                  class="h-10 w-[96px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:w-[100px]"
+                  class="h-10 w-[96px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                   [class.border-red-400]="hasStartError()"
                   [class.border-gray-200]="!hasStartError()"
                   [attr.aria-invalid]="hasStartError()"
@@ -125,7 +125,7 @@
                   id="event-end-date"
                   type="date"
                   formControlName="endDate"
-                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2.5 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
                   [class.border-red-400]="hasEndError()"
                   [class.border-gray-200]="!hasEndError()"
                   [attr.aria-invalid]="hasEndError()"
@@ -135,7 +135,7 @@
                   id="event-end-time"
                   type="time"
                   formControlName="endTime"
-                  class="h-10 w-[96px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:w-[100px]"
+                  class="h-10 w-[96px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                   [class.border-red-400]="hasEndError()"
                   [class.border-gray-200]="!hasEndError()"
                   [attr.aria-invalid]="hasEndError()"
@@ -281,7 +281,7 @@
                 autocomplete="off"
                 maxlength="120"
                 placeholder="Onde?"
-                class="h-10 w-full rounded-lg border border-gray-200 bg-[#f8f9fc] pl-9 pr-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                class="h-10 w-full rounded-lg border border-gray-200 bg-[#f8f9fc] pl-10 pr-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
               />
             </div>
           </div>
