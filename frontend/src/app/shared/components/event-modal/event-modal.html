@@ -1,0 +1,369 @@
+@if (open()) {
+  <div
+    class="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+    role="presentation"
+  >
+    <!-- Backdrop -->
+    <div
+      class="absolute inset-0 bg-gray-900/35 backdrop-blur-[2px]"
+      (click)="onCancel()"
+      aria-hidden="true"
+    ></div>
+
+    <section
+      #dialog
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="event-modal-title"
+      tabindex="-1"
+      (keydown)="onDialogKeydown($event)"
+      class="relative z-10 flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-gray-200/80 bg-white shadow-2xl focus:outline-none sm:max-h-[90dvh] sm:max-w-[580px] sm:rounded-2xl"
+    >
+      <!-- Header -->
+      <header class="flex items-center justify-between gap-4 px-6 py-5">
+        <h2 id="event-modal-title" class="text-lg font-bold tracking-tight text-[#0055b8]">
+          {{ isEditing() ? 'Editar Evento' : 'Novo Evento' }}
+        </h2>
+
+        <button
+          type="button"
+          (click)="onCancel()"
+          aria-label="Fechar modal"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
+        >
+          <app-icon name="x" [size]="20" />
+        </button>
+      </header>
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="onSubmit()"
+        novalidate
+        class="flex min-h-0 flex-1 flex-col"
+      >
+        <!-- Scrollable body -->
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-5">
+          <!-- Title -->
+          <div>
+            <label
+              for="event-title"
+              class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+            >
+              Título do evento <span class="text-red-500" aria-hidden="true">*</span>
+            </label>
+            <input
+              #titleInput
+              id="event-title"
+              type="text"
+              formControlName="title"
+              autocomplete="off"
+              maxlength="120"
+              placeholder="Adicione um título"
+              class="h-10 w-full rounded-lg border bg-[#f8f9fc] px-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+              [class.border-red-400]="hasTitleError()"
+              [class.border-gray-200]="!hasTitleError()"
+              [attr.aria-invalid]="hasTitleError()"
+              [attr.aria-describedby]="hasTitleError() ? 'event-title-error' : null"
+            />
+            @if (hasTitleError()) {
+              <p id="event-title-error" class="mt-1 text-xs font-medium text-red-500">
+                Informe o título do evento.
+              </p>
+            }
+          </div>
+
+          <!-- Start and end date/time -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+            <div>
+              <label
+                for="event-start-date"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+              >
+                Início <span class="text-red-500" aria-hidden="true">*</span>
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="event-start-date"
+                  type="date"
+                  formControlName="startDate"
+                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                  [class.border-red-400]="hasStartDateError()"
+                  [class.border-gray-200]="!hasStartDateError()"
+                  [attr.aria-invalid]="hasStartDateError()"
+                  [attr.aria-describedby]="startDateDescribedBy()"
+                />
+                <input
+                  id="event-start-time"
+                  type="time"
+                  formControlName="startTime"
+                  aria-label="Horário de início"
+                  class="h-10 w-[120px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                  [class.border-red-400]="hasStartTimeError()"
+                  [class.border-gray-200]="!hasStartTimeError()"
+                  [attr.aria-invalid]="hasStartTimeError()"
+                  [attr.aria-describedby]="startTimeDescribedBy()"
+                />
+              </div>
+              @if (hasFieldError('startDate', 'required')) {
+                <p id="event-start-date-error" class="mt-1 text-xs font-medium text-red-500">
+                  Informe a data de início.
+                </p>
+              }
+              @if (hasFieldError('startTime', 'required')) {
+                <p id="event-start-time-error" class="mt-1 text-xs font-medium text-red-500">
+                  Informe o horário de início.
+                </p>
+              }
+            </div>
+
+            <div>
+              <label
+                for="event-end-date"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+              >
+                Término <span class="text-red-500" aria-hidden="true">*</span>
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="event-end-date"
+                  type="date"
+                  formControlName="endDate"
+                  class="h-10 min-w-0 flex-1 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                  [class.border-red-400]="hasEndDateError()"
+                  [class.border-gray-200]="!hasEndDateError()"
+                  [attr.aria-invalid]="hasEndDateError()"
+                  [attr.aria-describedby]="endDateDescribedBy()"
+                />
+                <input
+                  id="event-end-time"
+                  type="time"
+                  formControlName="endTime"
+                  aria-label="Horário de término"
+                  class="h-10 w-[120px] shrink-0 rounded-lg border bg-[#f8f9fc] px-2 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                  [class.border-red-400]="hasEndTimeError()"
+                  [class.border-gray-200]="!hasEndTimeError()"
+                  [attr.aria-invalid]="hasEndTimeError()"
+                  [attr.aria-describedby]="endTimeDescribedBy()"
+                />
+              </div>
+              @if (hasFieldError('endDate', 'required')) {
+                <p id="event-end-date-error" class="mt-1 text-xs font-medium text-red-500">
+                  Informe a data de término.
+                </p>
+              }
+              @if (hasFieldError('endTime', 'required')) {
+                <p id="event-end-time-error" class="mt-1 text-xs font-medium text-red-500">
+                  Informe o horário de término.
+                </p>
+              } @else if (showEndTimeOrderError()) {
+                <p id="event-end-time-order-error" class="mt-1 text-xs font-medium text-red-500">
+                  @if (form.controls.allDay.value) {
+                    A data de término deve ser igual ou posterior à de início.
+                  } @else {
+                    O término deve ser posterior ao início.
+                  }
+                </p>
+              }
+            </div>
+          </div>
+
+          <!-- All day -->
+          <div
+            class="flex h-10 items-center justify-between rounded-lg border border-gray-200 bg-[#f8f9fc] px-3"
+          >
+            <span class="flex items-center gap-2 text-sm text-gray-700">
+              <app-icon name="clock" [size]="16" class="text-gray-500" />
+              Dia inteiro
+            </span>
+            <button
+              type="button"
+              role="switch"
+              [attr.aria-checked]="form.controls.allDay.value"
+              (click)="toggleAllDay()"
+              aria-label="Dia inteiro"
+              class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
+              [style.background-color]="form.controls.allDay.value ? '#0055b8' : '#d1d5db'"
+            >
+              <span
+                class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200"
+                [style.transform]="
+                  form.controls.allDay.value ? 'translateX(18px)' : 'translateX(3px)'
+                "
+              ></span>
+            </button>
+          </div>
+
+          <!-- Description -->
+          <div>
+            <label
+              for="event-description"
+              class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+            >
+              Descrição
+            </label>
+            <textarea
+              id="event-description"
+              formControlName="description"
+              rows="4"
+              maxlength="500"
+              placeholder="Adicione notas, links ou detalhes..."
+              class="block w-full resize-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 py-2.5 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+            ></textarea>
+          </div>
+
+          <!-- Category and status -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                for="event-category"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+              >
+                Categoria
+              </label>
+              <div class="relative">
+                <select
+                  id="event-category"
+                  formControlName="category"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                >
+                  @for (category of categories; track category.value) {
+                    <option [value]="category.value">{{ category.label }}</option>
+                  }
+                </select>
+                <app-icon
+                  name="chevron-down"
+                  [size]="16"
+                  class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="event-status"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+              >
+                Status
+              </label>
+              <div class="relative">
+                <select
+                  id="event-status"
+                  formControlName="status"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                >
+                  @for (status of statuses; track status.value) {
+                    <option [value]="status.value">{{ status.label }}</option>
+                  }
+                </select>
+                <app-icon
+                  name="chevron-down"
+                  [size]="16"
+                  class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Location -->
+          <div>
+            <label
+              for="event-location"
+              class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+            >
+              Local
+            </label>
+            <div class="relative">
+              <app-icon
+                name="map-pin"
+                [size]="16"
+                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"
+              />
+              <input
+                id="event-location"
+                type="text"
+                formControlName="location"
+                autocomplete="off"
+                maxlength="120"
+                placeholder="Onde?"
+                class="h-10 w-full rounded-lg border border-gray-200 bg-[#f8f9fc] pl-10 pr-3 text-sm text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+              />
+            </div>
+          </div>
+
+          <!-- Repeat and reminder -->
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                for="event-repeat"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+              >
+                Repetir
+              </label>
+              <div class="relative">
+                <select
+                  id="event-repeat"
+                  formControlName="repeat"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                >
+                  @for (option of repeatOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+                <app-icon
+                  name="repeat"
+                  [size]="16"
+                  class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="event-reminder"
+                class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-500"
+              >
+                Lembrete
+              </label>
+              <div class="relative">
+                <select
+                  id="event-reminder"
+                  formControlName="reminder"
+                  class="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-[#f8f9fc] px-3 pr-9 text-sm text-gray-700 outline-none transition-colors focus:border-[#0055b8] focus:bg-white focus:ring-2 focus:ring-blue-500/10"
+                >
+                  @for (option of reminderOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+                <app-icon
+                  name="bell"
+                  [size]="16"
+                  class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <footer
+          class="flex flex-col-reverse gap-2 border-t border-gray-100 bg-[#f8f9fc] px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
+        >
+          <button
+            type="button"
+            (click)="onCancel()"
+            class="inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0055b8] px-5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#004a9f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055b8] active:scale-[0.98]"
+          >
+            <app-icon name="save" [size]="16" />
+            {{ isEditing() ? 'Salvar Alterações' : 'Salvar Evento' }}
+          </button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}
